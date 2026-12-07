@@ -1,5 +1,6 @@
 from collections.abc import Mapping, MutableMapping, Sequence
 from urllib.parse import urlsplit
+import math
 import re
 
 # Module-level sentinels so recursive `_uniq_key` calls produce comparable
@@ -164,10 +165,15 @@ def _uniq_key(element):
 
     Returns `_UNSUPPORTED` when an element cannot be canonically hashed.
     """
-    # NaN never equals itself, so it can't be deduplicated via hashing.
-    # Some custom container equality implementations can also raise here
-    # (e.g. mappings containing unhashable keys), in which case we fall back
-    # to brute force as well.
+    # NaN never equals itself, so it can only be deduplicated by identity.
+    # Keeping the value itself in the key (rather than its id) is what makes
+    # that safe for iterables whose elements are released as they are consumed.
+    if isinstance(element, float) and math.isnan(element):
+        return "nan", element
+
+    # Some custom container equality implementations can raise here (e.g.
+    # mappings containing unhashable keys), in which case we fall back to
+    # brute force as well.
     try:
         if element != element:  # noqa: PLR0124 -- NaN detection
             return _UNSUPPORTED

@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from math import nan
 from unittest import TestCase
+from unittest.mock import patch
 
 from jsonschema._utils import equal, uniq
 
@@ -178,17 +179,25 @@ class TestUniq(TestCase):
         self.assertFalse(uniq([Unhashable(1), Unhashable(1)]))
         self.assertTrue(uniq([Unhashable(1), Unhashable(2)]))
 
-    def test_nan_falls_back(self):
+    def test_nan_compares_by_identity(self):
         self.assertFalse(uniq([nan, nan]))
         self.assertTrue(uniq([nan, -nan]))
 
-    def test_sequence_with_nan_falls_back(self):
+    def test_sequence_with_nan(self):
         self.assertFalse(uniq([[nan], [nan]]))
         self.assertTrue(uniq([[nan], [-nan]]))
 
-    def test_mapping_with_nan_falls_back(self):
+    def test_mapping_with_nan(self):
         self.assertFalse(uniq([{"x": nan}, {"x": nan}]))
         self.assertTrue(uniq([{"x": nan}, {"x": -nan}]))
+
+    def test_nan_does_not_use_brute_force(self):
+        brute_force = AssertionError("uniq fell back to brute force")
+        with patch("jsonschema._utils.equal", side_effect=brute_force):
+            self.assertTrue(uniq([[float("nan"), i] for i in range(50)]))
+            self.assertTrue(uniq(float("nan") for _ in range(100)))
+            shared = float("nan")
+            self.assertFalse(uniq([{"x": shared}, {"x": shared}]))
 
     def test_nested_bool_and_int_differ(self):
         # Exercises the _TRUE/_FALSE sentinels through recursion.
